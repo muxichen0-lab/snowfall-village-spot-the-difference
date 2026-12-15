@@ -1,5 +1,11 @@
 # Snowfall Village — Spot the Difference
 
+[![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/muxichen0-lab/snowfall-village-spot-the-difference/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/muxichen0-lab/snowfall-village-spot-the-difference/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+
+Entered in the [make.fun spot the difference game bounty](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400).
+
 A cozy, fully offline spot-the-difference game in a single HTML file.
 The same snowy village at dusk is drawn twice; between the two pictures
 ten little things changed — the sun set and the moon rose, the chimney
