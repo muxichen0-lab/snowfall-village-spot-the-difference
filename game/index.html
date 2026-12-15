@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowfall Village — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 18px 14px 26px;
+    font-family: Georgia, "Times New Roman", serif; color: #fdf6e3;
+    background: radial-gradient(1200px 600px at 50% -10%, #35507a 0%, #1b2a4a 55%, #101a30 100%);
+  }
+  header { max-width: 1080px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; justify-content: space-between; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: .5px; font-weight: 600; }
+  h1 .sub { display: block; font-size: 14px; font-weight: 400; color: #c9d6f2; letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .hud { display: flex; gap: 10px; align-items: center; font-family: Verdana, sans-serif; font-size: 14px; }
+  .pill { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 14px; }
+  button {
+    font: inherit; font-family: Verdana, sans-serif; font-size: 14px; cursor: pointer;
+    color: #1b2a4a; background: #f6c453; border: 0; border-radius: 999px; padding: 7px 16px;
+  }
+  button:hover { background: #ffd97a; }
+  button.ghost { background: transparent; color: #fdf6e3; border: 1px solid rgba(255,255,255,.4); }
+  .board { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .board { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  .frame {
+    position: relative; border-radius: 14px; overflow: hidden; cursor: crosshair;
+    border: 3px solid rgba(255,255,255,.35); box-shadow: 0 14px 34px rgba(0,0,0,.45);
+    line-height: 0; background: #22365c;
+  }
+  .frame svg { width: 100%; height: auto; display: block; }
+  figcaption { text-align: center; padding: 7px 0 0; color: #c9d6f2; font-size: 14px; letter-spacing: 1px; }
+  .ring {
+    position: absolute; width: 13%; aspect-ratio: 1; border: 3px solid #ffd23f; border-radius: 50%;
+    transform: translate(-50%, -50%); pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(120,70,0,.55), inset 0 0 12px rgba(255,210,63,.35);
+    animation: pop .35s ease-out;
+  }
+  @keyframes pop { from { scale: .4; opacity: 0; } to { scale: 1; opacity: 1; } }
+  .miss {
+    position: absolute; width: 7%; aspect-ratio: 1; transform: translate(-50%,-50%);
+    pointer-events: none; animation: fade .7s ease-out forwards;
+  }
+  .miss::before, .miss::after {
+    content: ""; position: absolute; left: 50%; top: 0; width: 3px; height: 100%;
+    background: #ff6b6b; border-radius: 2px;
+  }
+  .miss::before { transform: translateX(-50%) rotate(45deg); }
+  .miss::after { transform: translateX(-50%) rotate(-45deg); }
+  @keyframes fade { to { opacity: 0; scale: 1.25; } }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+  .cursor {
+    position: absolute; width: 9%; aspect-ratio: 1; border: 2px dashed #fff; border-radius: 50%;
+    transform: translate(-50%,-50%); pointer-events: none; display: none;
+  }
+  .dots { max-width: 1080px; margin: 14px auto 0; display: flex; gap: 8px; justify-content: center; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); }
+  .dot.on { background: #ffd23f; border-color: #ffd23f; }
+  #msg { max-width: 1080px; margin: 10px auto 0; text-align: center; min-height: 24px; font-size: 17px; color: #ffe9a8; }
+  .help { max-width: 1080px; margin: 4px auto 0; text-align: center; color: #93a7cc; font-size: 13px; font-family: Verdana, sans-serif; }
+  .snow i {
+    position: fixed; top: -12px; border-radius: 50%; background: #fff; opacity: .8;
+    pointer-events: none; animation: fall linear infinite;
+  }
+  @keyframes fall { to { transform: translateY(105vh) translateX(24px); } }
+  .smoke { animation: rise 3.2s ease-in-out infinite; transform-origin: center; }
+  @keyframes rise { 0%,100% { opacity: .55; translate: 0 0; } 50% { opacity: .95; translate: 3px -5px; } }
+  .twinkle { animation: tw 1.8s ease-in-out infinite alternate; }
+  @keyframes tw { from { opacity: .25; } to { opacity: 1; } }
+  .glow { animation: tw 2.6s ease-in-out infinite alternate; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Snowfall Village<span class="sub">Spot the difference &middot; 10 changes</span></h1>
+  <div class="hud">
+    <span class="pill">&#9201; <span id="time">0:00</span></span>
+    <span class="pill">Found <b id="found">0</b>/10</span>
+    <span class="pill">Misses <b id="misses">0</b></span>
+    <button id="hint" type="button">Hint (+15s)</button>
+    <button id="restart" type="button" class="ghost">Restart</button>
+  </div>
+</header>
+
+<main class="board">
+  <figure>
+    <div class="frame" id="left" title="Click a difference"></div>
+    <figcaption>BEFORE</figcaption>
+  </figure>
+  <figure>
+    <div class="frame" id="right" title="Click a difference"></div>
+    <figcaption>AFTER</figcaption>
+  </figure>
+</main>
+
+<div class="dots" id="dots" aria-hidden="true"></div>
+<p id="msg">Two pictures of the village at dusk &mdash; ten little things have changed. Click either picture where you spot one.</p>
+<p class="help">Mouse / touch, or keyboard: arrow keys move the dashed ring (Shift = small steps), Enter picks, H = hint, R = restart.</p>
+<div class="snow" id="snow" aria-hidden="true"></div>
+
+<script>
+"use strict";
+/* One hand-drawn SVG village, drawn twice. `after` flips exactly the ten
+   details listed in DIFFS; everything else is byte-identical markup. */
+const W = 520, H = 420;
+const DIFFS = [
+  { x: 452, y: 62,  r: 42, name: "the sun has set and the moon is up" },
+  { x: 118, y: 128, r: 40, name: "the chimney smoke is gone" },
+  { x: 96,  y: 252, r: 34, name: "a cottage window has gone dark" },
+  { x: 262, y: 118, r: 36, name: "the star on the pine tree is missing" },
+  { x: 392, y: 300, r: 36, name: "the snowman's scarf changed colour" },
+  { x: 196, y: 286, r: 34, name: "the wreath on the gatepost is gone" },
+  { x: 322, y: 356, r: 36, name: "the cat has wandered off" },
+  { x: 66,  y: 368, r: 36, name: "a red gift appeared in the snow" },
+  { x: 474, y: 236, r: 38, name: "the street lamp went out" },
+  { x: 158, y: 66,  r: 38, name: "one of the birds flew away" }
+];
+
+function stars() {
+  let s = "";
+  const pts = [[30,40],[80,90],[140,30],[210,60],[300,34],[360,80],[420,26],[490,110],[250,96],[40,140],[500,40],[330,120]];
+  pts.forEach(([x,y],i)=>{ s += `<circle class="twinkle" style="animation-delay:${(i%5)*0.35}s" cx="${x}" cy="${y}" r="${i%3===0?2.4:1.5}" fill="#fff"/>`; });
+  return s;
+}
+function pine(x, base, h, dark) {
+  const w = h * 0.42;
+  return `<g>
+    <rect x="${x-4}" y="${base-14}" width="8" height="16" fill="#5b3a24"/>
+    <polygon points="${x},${base-h} ${x-w/2},${base-h*0.45} ${x+w/2},${base-h*0.45}" fill="${dark}"/>
+    <polygon points="${x},${base-h*0.78} ${x-w*0.62},${base-h*0.18} ${x+w*0.62},${base-h*0.18}" fill="${dark}"/>
+    <polygon points="${x},${base-h} ${x-w*0.2},${base-h*0.8} ${x+w*0.2},${base-h*0.8}" fill="#eaf3ff" opacity=".85"/>
+  </g>`;
+}
+function house(x, y, w, h, wall, roof, after, litWindow) {
+  const win = (wx, lit) => `<rect x="${wx}" y="${y+h*0.34}" width="24" height="28" rx="3"
+      fill="${lit ? "#ffd873" : "#33415e"}" stroke="#4a3220" stroke-width="3"/>
+    <line x1="${wx+12}" y1="${y+h*0.34}" x2="${wx+12}" y2="${y+h*0.34+28}" stroke="#4a3220" stroke-width="2"/>`;
+  return `<g>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${wall}"/>
+    <polygon points="${x-14},${y+4} ${x+w/2},${y-h*0.52} ${x+w+14},${y+4}" fill="${roof}"/>
+    <polygon points="${x-14},${y+4} ${x+w/2},${y-h*0.52} ${x+w+14},${y+4} ${x+w-6},${y+4} ${x+w/2},${y-h*0.4} ${x+6},${y+4}" fill="#f4f9ff"/>
+    ${win(x+16, litWindow)}${win(x+w-40, true)}
+    <rect x="${x+w/2-15}" y="${y+h-52}" width="30" height="52" rx="4" fill="#6b4226"/>
+    <circle cx="${x+w/2+8}" cy="${y+h-26}" r="3" fill="#f6c453"/>
+  </g>`;
+}
+
+function scene(after) {
+  const sky = after ? ["#2c4470", "#7d6a9e", "#e8a37c"] : ["#33507f", "#8d76a8", "#f2b183"];
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Snowy village at dusk">
+  <defs>
+    <linearGradient id="sky${after?1:0}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${sky[0]}"/><stop offset=".62" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/>
+    </linearGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="url(#sky${after?1:0})"/>
+  ${stars()}
+  ${after
+    ? `<circle cx="452" cy="62" r="26" fill="#f7ead0"/><circle cx="441" cy="54" r="22" fill="${sky[0]}" opacity=".92"/>`
+    : `<circle class="glow" cx="452" cy="62" r="40" fill="#ffb84d" opacity=".35"/><circle cx="452" cy="62" r="27" fill="#ffc65c"/>`}
+  <g stroke="#22304f" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M120 66 q10-9 20 0 q10-9 20 0"/>
+    ${after ? "" : `<path d="M146 52 q9-8 18 0 q9-8 18 0"/>`}
+    <path d="M196 84 q8-7 16 0 q8-7 16 0"/>
+  </g>
+  <polygon points="0,238 120,150 250,238" fill="#4a5f8c"/>
+  <polygon points="170,238 320,138 470,238" fill="#3d5482"/>
+  <polygon points="320,138 282,176 358,176" fill="#eaf3ff"/>
+  <polygon points="120,150 92,182 148,182" fill="#eaf3ff"/>
+  <rect y="232" width="${W}" height="${H-232}" fill="#e9f1fc"/>
+  <ellipse cx="110" cy="330" rx="180" ry="46" fill="#f7fbff"/>
+  <ellipse cx="430" cy="356" rx="190" ry="52" fill="#f2f8ff"/>
+  <path d="M238 420 Q262 348 252 318 L300 318 Q306 356 330 420 Z" fill="#dbe8fa"/>
+  ${pine(30, 300, 128, "#24513f")}${pine(500, 312, 118, "#1f4636")}${pine(352, 292, 92, "#2a5a45")}
+  <g>
+    <rect x="106" y="150" width="22" height="46" fill="#7a4a34"/>
+    <rect x="102" y="144" width="30" height="10" rx="2" fill="#f4f9ff"/>
+    ${after ? "" : `<g class="smoke" fill="#ffffff">
+      <circle cx="117" cy="128" r="10" opacity=".8"/><circle cx="126" cy="110" r="13" opacity=".65"/>
+      <circle cx="140" cy="90" r="16" opacity=".5"/></g>`}
+  </g>
+  ${house(52, 196, 128, 112, "#a85f3d", "#6e3b2a", after, !after)}
+  ${house(356, 206, 104, 96, "#7d8fb3", "#46587c", after, true)}
+  <g><rect x="192" y="262" width="8" height="62" fill="#6b4226"/>
+    <rect x="168" y="258" width="56" height="8" rx="3" fill="#7d5230"/>
+    <rect x="172" y="258" width="52" height="6" rx="3" fill="#f4f9ff"/></g>
+  ${after ? "" : `<g><circle cx="196" cy="292" r="16" fill="none" stroke="#2e6b46" stroke-width="8"/>
+    <circle cx="196" cy="277" r="5" fill="#d64545"/><circle cx="183" cy="298" r="4" fill="#d64545"/>
+    <circle cx="209" cy="298" r="4" fill="#d64545"/></g>`}
+  <g>
+    ${pine(262, 318, 196, "#1e4d38")}
+    <circle cx="238" cy="238" r="6" fill="#d64545"/><circle cx="286" cy="252" r="6" fill="#f6c453"/>
+    <circle cx="252" cy="282" r="6" fill="#4d96ff"/><circle cx="278" cy="206" r="5" fill="#ff8fab"/>
+    <circle cx="240" cy="196" r="5" fill="#f6c453"/>
+    ${after ? "" : `<polygon points="262,104 268,119 284,119 271,128 276,144 262,134 248,144 253,128 240,119 256,119" fill="#ffd23f" stroke="#d99a16" stroke-width="2"/>`}
+  </g>
+  <g>
+    <circle cx="392" cy="344" r="30" fill="#ffffff"/>
+    <circle cx="392" cy="300" r="21" fill="#ffffff"/>
+    <circle cx="385" cy="296" r="3" fill="#22304f"/><circle cx="399" cy="296" r="3" fill="#22304f"/>
+    <polygon points="392,302 414,306 392,310" fill="#f08c2e"/>
+    <rect x="368" y="314" width="48" height="13" rx="6" fill="${after ? "#1f9e9a" : "#d64545"}"/>
+    <rect x="402" y="322" width="13" height="30" rx="5" fill="${after ? "#17837f" : "#b93636"}"/>
+    <line x1="366" y1="338" x2="338" y2="322" stroke="#6b4226" stroke-width="5" stroke-linecap="round"/>
+    <line x1="418" y1="338" x2="446" y2="320" stroke="#6b4226" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="392" cy="340" r="3.4" fill="#22304f"/><circle cx="392" cy="354" r="3.4" fill="#22304f"/>
+  </g>
+  <g>
+    <rect x="470" y="238" width="7" height="96" fill="#2c3852"/>
+    <path d="M462 238 h23 l-4-16 h-15 Z" fill="#2c3852"/>
+    ${after
+      ? `<circle cx="473" cy="236" r="10" fill="#8fa3c4"/>`
+      : `<circle class="glow" cx="473" cy="236" r="26" fill="#ffd873" opacity=".45"/><circle cx="473" cy="236" r="11" fill="#ffe29a"/>`}
+    <rect x="456" y="332" width="34" height="7" rx="3" fill="#f4f9ff"/>
+  </g>
+  ${after ? "" : `<g fill="#333d55">
+    <ellipse cx="322" cy="362" rx="20" ry="12"/>
+    <circle cx="340" cy="350" r="10"/>
+    <polygon points="333,344 335,334 341,342"/><polygon points="343,342 349,334 350,345"/>
+    <path d="M304 360 q-16-4-14-20" stroke="#333d55" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="343" cy="349" r="1.8" fill="#ffd873"/>
+  </g>`}
+  ${after ? `<g>
+    <rect x="44" y="352" width="44" height="34" rx="3" fill="#d64545"/>
+    <rect x="40" y="344" width="52" height="12" rx="3" fill="#b93636"/>
+    <rect x="61" y="344" width="10" height="42" fill="#ffd23f"/>
+    <circle cx="58" cy="338" r="7" fill="none" stroke="#ffd23f" stroke-width="4"/>
+    <circle cx="75" cy="338" r="7" fill="none" stroke="#ffd23f" stroke-width="4"/>
+  </g>` : ""}
+  <g stroke="#8aa5cc" stroke-width="3" stroke-linecap="round" opacity=".8">
+    <path d="M20 402 q30-8 60 0"/><path d="M420 404 q34-9 68 0"/><path d="M150 392 q24-6 48 0"/>
+  </g>
+</svg>`;
+}
+
+const frames = { left: document.getElementById("left"), right: document.getElementById("right") };
+frames.left.innerHTML = scene(false);
+frames.right.innerHTML = scene(true);
+const cursors = {};
+for (const key of ["left", "right"]) {
+  const c = document.createElement("div");
+  c.className = "cursor";
+  frames[key].appendChild(c);
+  cursors[key] = c;
+}
+
+const foundEl = document.getElementById("found");
+const missesEl = document.getElementById("misses");
+const timeEl = document.getElementById("time");
+const msgEl = document.getElementById("msg");
+const dotsEl = document.getElementById("dots");
+DIFFS.forEach(() => { const d = document.createElement("span"); d.className = "dot"; dotsEl.appendChild(d); });
+
+let found, misses, penalty, startedAt, timerId, done;
+function fmt(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function elapsed() { return Math.floor((Date.now() - startedAt) / 1000) + penalty; }
+function tick() { timeEl.textContent = fmt(elapsed()); }
+
+function mark(i) {
+  const d = DIFFS[i];
+  for (const key of ["left", "right"]) {
+    const ring = document.createElement("div");
+    ring.className = "ring";
+    ring.style.left = (d.x / W * 100) + "%";
+    ring.style.top = (d.y / H * 100) + "%";
+    frames[key].appendChild(ring);
+  }
+  dotsEl.children[i].classList.add("on");
+}
+function pick(x, y, frameKey) {
+  if (done) return;
+  let best = -1, bestDist = 1e9;
+  DIFFS.forEach((d, i) => {
+    if (found.has(i)) return;
+    const dist = Math.hypot(d.x - x, d.y - y);
+    if (dist < d.r && dist < bestDist) { best = i; bestDist = dist; }
+  });
+  if (best >= 0) {
+    found.add(best);
+    mark(best);
+    foundEl.textContent = found.size;
+    if (found.size === DIFFS.length) {
+      done = true;
+      clearInterval(timerId);
+      msgEl.textContent = "You found all ten in " + fmt(elapsed()) + " with " + misses + (misses === 1 ? " miss" : " misses") + ". The village can sleep now. \u2603";
+    } else {
+      msgEl.textContent = "Found it \u2014 " + DIFFS[best].name + ". " + (DIFFS.length - found.size) + " to go.";
+    }
+  } else {
+    misses++;
+    missesEl.textContent = misses;
+    const frame = frames[frameKey];
+    const xEl = document.createElement("div");
+    xEl.className = "miss";
+    xEl.style.left = (x / W * 100) + "%";
+    xEl.style.top = (y / H * 100) + "%";
+    frame.appendChild(xEl);
+    setTimeout(() => xEl.remove(), 750);
+    frame.classList.remove("shake"); void frame.offsetWidth; frame.classList.add("shake");
+    msgEl.textContent = "Nothing changed there \u2014 keep looking.";
+  }
+}
+function framePoint(event, frame) {
+  const rect = frame.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) / rect.width * W,
+    y: (event.clientY - rect.top) / rect.height * H
+  };
+}
+for (const key of ["left", "right"]) {
+  frames[key].addEventListener("click", (e) => {
+    const p = framePoint(e, frames[key]);
+    pick(p.x, p.y, key);
+  });
+}
+
+function hint() {
+  if (done) return;
+  const left = DIFFS.map((d, i) => i).filter((i) => !found.has(i));
+  if (!left.length) return;
+  penalty += 15;
+  tick();
+  const i = left[Math.floor(Math.random() * left.length)];
+  const d = DIFFS[i];
+  for (const key of ["left", "right"]) {
+    const ring = document.createElement("div");
+    ring.className = "ring";
+    ring.style.left = (d.x / W * 100) + "%";
+    ring.style.top = (d.y / H * 100) + "%";
+    ring.style.borderStyle = "dashed";
+    frames[key].appendChild(ring);
+    setTimeout(() => ring.remove(), 900);
+  }
+  msgEl.textContent = "Hint used (+15s) \u2014 look where the dashed ring flashed.";
+}
+function restart() {
+  found = new Set(); misses = 0; penalty = 0; done = false;
+  startedAt = Date.now();
+  foundEl.textContent = "0"; missesEl.textContent = "0"; tick();
+  document.querySelectorAll(".ring,.miss").forEach((el) => el.remove());
+  [...dotsEl.children].forEach((d) => d.classList.remove("on"));
+  msgEl.textContent = "Two pictures of the village at dusk \u2014 ten little things have changed. Click either picture where you spot one.";
+  clearInterval(timerId);
+  timerId = setInterval(tick, 500);
+}
+document.getElementById("hint").addEventListener("click", hint);
+document.getElementById("restart").addEventListener("click", restart);
+
+/* Keyboard play: a dashed ring roams the right-hand picture. */
+const kb = { x: W / 2, y: H / 2, active: false };
+function showCursor() {
+  cursors.right.style.display = kb.active ? "block" : "none";
+  cursors.right.style.left = (kb.x / W * 100) + "%";
+  cursors.right.style.top = (kb.y / H * 100) + "%";
+}
+document.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 6 : 22;
+  if (e.key.startsWith("Arrow")) {
+    kb.active = true;
+    if (e.key === "ArrowLeft") kb.x = Math.max(0, kb.x - step);
+    if (e.key === "ArrowRight") kb.x = Math.min(W, kb.x + step);
+    if (e.key === "ArrowUp") kb.y = Math.max(0, kb.y - step);
+    if (e.key === "ArrowDown") kb.y = Math.min(H, kb.y + step);
+    showCursor();
+    e.preventDefault();
+  } else if ((e.key === "Enter" || e.key === " ") && kb.active) {
+    pick(kb.x, kb.y, "right");
+    e.preventDefault();
+  } else if (e.key === "h" || e.key === "H") hint();
+  else if (e.key === "r" || e.key === "R") restart();
+});
+
+/* Gentle falling snow over the page (pure decoration, CSS-driven). */
+const snowBox = document.getElementById("snow");
+for (let i = 0; i < 42; i++) {
+  const flake = document.createElement("i");
+  const size = 3 + Math.random() * 5;
+  flake.style.width = flake.style.height = size + "px";
+  flake.style.left = Math.random() * 100 + "vw";
+  flake.style.animationDuration = 7 + Math.random() * 8 + "s";
+  flake.style.animationDelay = -Math.random() * 10 + "s";
+  snowBox.appendChild(flake);
+}
+
+restart();
+/* Screenshot/demo aid: ?found=3 pre-marks the first three differences. */
+const demo = Number(new URLSearchParams(location.search).get("found") || 0);
+for (let i = 0; i < Math.min(demo, DIFFS.length); i++) pick(DIFFS[i].x, DIFFS[i].y, "right");
+</script>
+</body>
+</html>
